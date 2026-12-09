@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { requireDbUser } from "@/lib/auth-user";
 import { prisma } from "@/lib/prisma";
 
 function serializeFarm(farm: any) {
@@ -13,20 +13,23 @@ function serializeFarm(farm: any) {
   };
 }
 
+// Returns the farm only if it belongs to the signed-in user.
+async function getOwnedFarm(id: string) {
+  const user = await requireDbUser();
+  if (!user) return { user: null, farm: null };
+  const farm = await prisma.farm.findFirst({ where: { id, userId: user.id } });
+  return { user, farm };
+}
+
 export async function GET(
   request: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    const { userId } = await auth();
-    if (!userId) {
+    const { user, farm } = await getOwnedFarm(params.id);
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
-    const farm = await prisma.farm.findUnique({
-      where: { id: params.id },
-    });
-
     if (!farm) {
       return NextResponse.json({ error: "Farm not found" }, { status: 404 });
     }
@@ -46,20 +49,15 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
-    const { userId } = await auth();
-    if (!userId) {
+    const { user, farm } = await getOwnedFarm(params.id);
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!farm) {
+      return NextResponse.json({ error: "Farm not found" }, { status: 404 });
     }
 
     const body = await request.json();
-
-    const existingFarm = await prisma.farm.findUnique({
-      where: { id: params.id },
-    });
-
-    if (!existingFarm) {
-      return NextResponse.json({ error: "Farm not found" }, { status: 404 });
-    }
 
     const updatedFarm = await prisma.farm.update({
       where: { id: params.id },
@@ -97,16 +95,11 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
-    const { userId } = await auth();
-    if (!userId) {
+    const { user, farm } = await getOwnedFarm(params.id);
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
-    const existingFarm = await prisma.farm.findUnique({
-      where: { id: params.id },
-    });
-
-    if (!existingFarm) {
+    if (!farm) {
       return NextResponse.json({ error: "Farm not found" }, { status: 404 });
     }
 
