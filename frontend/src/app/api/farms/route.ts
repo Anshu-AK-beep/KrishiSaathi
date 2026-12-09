@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireDbUser } from "@/lib/auth-user";
 import { prisma } from "@/lib/prisma";
 
 // Helper function
@@ -15,20 +16,12 @@ function serializeFarm(farm: any) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-
-    let user = await prisma.user.findFirst();
-
+    const user = await requireDbUser();
     if (!user) {
-      user = await prisma.user.create({
-        data: {
-          clerkUserId: "prototype-user",
-          email: "prototype@example.com",
-          fullName: "Prototype User",
-          role: "FARMER",
-        },
-      });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const body = await req.json();
 
     const farm = await prisma.farm.create({
       data: {
@@ -60,10 +53,9 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await prisma.user.findFirst();
-
+    const user = await requireDbUser();
     if (!user) {
-      return NextResponse.json({ farms: [] });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const farms = await prisma.farm.findMany({
