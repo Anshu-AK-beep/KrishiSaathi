@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     ];
 
     for (const field of requiredFields) {
-      if (!body[field]) {
+      if (body[field] === undefined || body[field] === null || body[field] === "") {
         return NextResponse.json(
           { error: `Missing required field: ${field}` },
           { status: 400 }
@@ -45,8 +45,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const farm = await prisma.farm.findUnique({
-      where: { id: body.farmId },
+    const farm = await prisma.farm.findFirst({
+      where: { id: body.farmId, userId: user.id },
     });
 
     if (!farm) {
